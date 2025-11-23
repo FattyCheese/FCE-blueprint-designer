@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>FattyCheese Entertainments Blueprint Designer</title>
+<style>
+  body { 
+    font-family: sans-serif; 
+    margin: 20px; 
+    display: flex; 
+    flex-direction: column; 
+    align-items: center; 
+  }
+  h1 { margin: 0; font-size: 28px; }
+  p { margin: 5px 0 20px 0; font-size: 14px; color: #555; }
+  #main { display: flex; }
+  #toolbar { margin-right: 20px; display: flex; flex-direction: column; gap: 10px; }
+  button { padding: 5px 10px; cursor: pointer; }
+  canvas { border: 1px solid #333; cursor: crosshair; }
+</style>
+</head>
+<body>
+
+<h1>FattyCheese Entertainments Blueprint Designer</h1>
+<p>Please submit PNG to your designer</p>
+
+<div id="main">
+  <div id="toolbar">
+    <button onclick="selectTrack('Station')">Station (Purple)</button>
+    <button onclick="selectTrack('Lift')">Lift Hill (Green)</button>
+    <button onclick="selectTrack('Launch')">Launch (Yellow)</button>
+    <button onclick="selectTrack('Break')">Breaks (Red)</button>
+    <button onclick="selectTrack('Normal')">Normal (Black)</button>
+    <button onclick="exportHighRes()">Export PNG</button>
+  </div>
+
+  <canvas id="canvas" width="800" height="600"></canvas>
+</div>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+
+let currentTrack = 'Normal';
+let nodes = [];
+let tracks = [];
+let tempLineStart = null;
+
+const trackTypes = {
+  'Station': { color: 'purple', bendable: false },
+  'Lift': { color: 'green', bendable: false },
+  'Launch': { color: 'yellow', bendable: false },
+  'Break': { color: 'red', bendable: false },
+  'Normal': { color: 'black', bendable: true }
+};
+
+function selectTrack(type) {
+  currentTrack = type;
+  tempLineStart = null;
+}
+
+canvas.addEventListener('click', (e) => {
+  const rect = canvas.getBoundingClientRect();
+  const x = e.clientX - rect.left;
+  const y = e.clientY - rect.top;
+
+  const type = trackTypes[currentTrack];
+
+  if(type.bendable){
+    nodes.push({x, y});
+    if(nodes.length > 1){
+      tracks.push({
+        points: [nodes[nodes.length-2], nodes[nodes.length-1]],
+        color: type.color,
+        label: currentTrack
+      });
+    }
+  } else {
+    if(!tempLineStart){
+      tempLineStart = {x, y};
+    } else {
+      tracks.push({points: [tempLineStart, {x, y}], color: type.color, label: currentTrack});
+      tempLineStart = null;
+    }
+  }
+
+  draw();
+});
+
+function draw() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  tracks.forEach(track => {
+    ctx.strokeStyle = track.color;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(track.points[0].x, track.points[0].y);
+    ctx.lineTo(track.points[1].x, track.points[1].y);
+    ctx.stroke();
+
+    const midX = (track.points[0].x + track.points[1].x)/2;
+    const midY = (track.points[0].y + track.points[1].y)/2;
+    ctx.fillStyle = 'black';
+    ctx.fillText(track.label, midX, midY);
+  });
+
+  nodes.forEach(node => {
+    ctx.fillStyle = 'black';
+    ctx.beginPath();
+    ctx.arc(node.x, node.y, 4, 0, 2*Math.PI);
+    ctx.fill();
+  });
+}
+
+function exportHighRes() {
+  const scale = 4;
+  const exportCanvas = document.createElement('canvas');
+  exportCanvas.width = canvas.width * scale;
+  exportCanvas.height = canvas.height * scale;
+  const exportCtx = exportCanvas.getContext('2d');
+  exportCtx.scale(scale, scale);
+
+  tracks.forEach(track => {
+    exportCtx.strokeStyle = track.color;
+    exportCtx.lineWidth = 3;
+    exportCtx.beginPath();
+    exportCtx.moveTo(track.points[0].x, track.points[0].y);
+    exportCtx.lineTo(track.points[1].x, track.points[1].y);
+    exportCtx.stroke();
+    const midX = (track.points[0].x + track.points[1].x)/2;
+    const midY = (track.points[0].y + track.points[1].y)/2;
+    exportCtx.fillStyle = 'black';
+    exportCtx.fillText(track.label, midX, midY);
+  });
+
+  const link = document.createElement('a');
+  link.download = 'coaster_blueprint.png';
+  link.href = exportCanvas.toDataURL();
+  link.click();
+}
+</script>
+
+</body>
+</html>
